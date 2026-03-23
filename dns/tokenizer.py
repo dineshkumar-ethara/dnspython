@@ -1,33 +1,12 @@
-# Copyright (C) Dnspython Contributors, see LICENSE for text of ISC license
-
-# Copyright (C) 2003-2017 Nominum, Inc.
-#
-# Permission to use, copy, modify, and distribute this software and its
-# documentation for any purpose with or without fee is hereby granted,
-# provided that the above copyright notice and this permission notice
-# appear in all copies.
-#
-# THE SOFTWARE IS PROVIDED "AS IS" AND NOMINUM DISCLAIMS ALL WARRANTIES
-# WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-# MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL NOMINUM BE LIABLE FOR
-# ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-# WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-# ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
-# OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
 """Tokenize DNS zone file format"""
-
 import io
 import sys
 from typing import Any, List, Optional, Tuple
-
 import dns.exception
 import dns.name
 import dns.ttl
-
-_DELIMITERS = {" ", "\t", "\n", ";", "(", ")", '"'}
+_DELIMITERS = {' ', '\t', '\n', ';', '(', ')', '"'}
 _QUOTING_DELIMITERS = {'"'}
-
 EOF = 0
 EOL = 1
 WHITESPACE = 2
@@ -36,10 +15,8 @@ QUOTED_STRING = 4
 COMMENT = 5
 DELIMITER = 6
 
-
 class UngetBufferFull(dns.exception.DNSException):
     """An attempt was made to unget a token when the unget buffer was full."""
-
 
 class Token:
     """A DNS zone file format token.
@@ -49,43 +26,36 @@ class Token:
     has_escape: Does the token value contain escapes?
     """
 
-    def __init__(
-        self,
-        ttype: int,
-        value: Any = "",
-        has_escape: bool = False,
-        comment: Optional[str] = None,
-    ):
+    def __init__(self, ttype: int, value: Any='', has_escape: bool=False, comment: Optional[str]=None):
         """Initialize a token instance."""
-
         self.ttype = ttype
         self.value = value
         self.has_escape = has_escape
         self.comment = comment
 
     def is_eof(self) -> bool:
-        return self.ttype == EOF
+        pass
 
     def is_eol(self) -> bool:
-        return self.ttype == EOL
+        pass
 
     def is_whitespace(self) -> bool:
-        return self.ttype == WHITESPACE
+        pass
 
     def is_identifier(self) -> bool:
-        return self.ttype == IDENTIFIER
+        pass
 
     def is_quoted_string(self) -> bool:
-        return self.ttype == QUOTED_STRING
+        pass
 
     def is_comment(self) -> bool:
-        return self.ttype == COMMENT
+        pass
 
-    def is_delimiter(self) -> bool:  # pragma: no cover (we don't return delimiters yet)
-        return self.ttype == DELIMITER
+    def is_delimiter(self) -> bool:
+        pass
 
     def is_eol_or_eof(self) -> bool:
-        return self.ttype == EOL or self.ttype == EOF
+        pass
 
     def __eq__(self, other):
         if not isinstance(other, Token):
@@ -100,100 +70,11 @@ class Token:
     def __str__(self):
         return '%d "%s"' % (self.ttype, self.value)
 
-    def unescape(self) -> "Token":
-        if not self.has_escape:
-            return self
-        unescaped = ""
-        l = len(self.value)
-        i = 0
-        while i < l:
-            c = self.value[i]
-            i += 1
-            if c == "\\":
-                if i >= l:  # pragma: no cover   (can't happen via get())
-                    raise dns.exception.UnexpectedEnd
-                c = self.value[i]
-                i += 1
-                if c.isdigit():
-                    if i >= l:
-                        raise dns.exception.UnexpectedEnd
-                    c2 = self.value[i]
-                    i += 1
-                    if i >= l:
-                        raise dns.exception.UnexpectedEnd
-                    c3 = self.value[i]
-                    i += 1
-                    if not (c2.isdigit() and c3.isdigit()):
-                        raise dns.exception.SyntaxError
-                    codepoint = int(c) * 100 + int(c2) * 10 + int(c3)
-                    if codepoint > 255:
-                        raise dns.exception.SyntaxError
-                    c = chr(codepoint)
-            unescaped += c
-        return Token(self.ttype, unescaped)
+    def unescape(self) -> 'Token':
+        pass
 
-    def unescape_to_bytes(self) -> "Token":
-        # We used to use unescape() for TXT-like records, but this
-        # caused problems as we'd process DNS escapes into Unicode code
-        # points instead of byte values, and then a to_text() of the
-        # processed data would not equal the original input.  For
-        # example, \226 in the TXT record would have a to_text() of
-        # \195\162 because we applied UTF-8 encoding to Unicode code
-        # point 226.
-        #
-        # We now apply escapes while converting directly to bytes,
-        # avoiding this double encoding.
-        #
-        # This code also handles cases where the unicode input has
-        # non-ASCII code-points in it by converting it to UTF-8.  TXT
-        # records aren't defined for Unicode, but this is the best we
-        # can do to preserve meaning.  For example,
-        #
-        #     foo\u200bbar
-        #
-        # (where \u200b is Unicode code point 0x200b) will be treated
-        # as if the input had been the UTF-8 encoding of that string,
-        # namely:
-        #
-        #     foo\226\128\139bar
-        #
-        unescaped = b""
-        l = len(self.value)
-        i = 0
-        while i < l:
-            c = self.value[i]
-            i += 1
-            if c == "\\":
-                if i >= l:  # pragma: no cover   (can't happen via get())
-                    raise dns.exception.UnexpectedEnd
-                c = self.value[i]
-                i += 1
-                if c.isdigit():
-                    if i >= l:
-                        raise dns.exception.UnexpectedEnd
-                    c2 = self.value[i]
-                    i += 1
-                    if i >= l:
-                        raise dns.exception.UnexpectedEnd
-                    c3 = self.value[i]
-                    i += 1
-                    if not (c2.isdigit() and c3.isdigit()):
-                        raise dns.exception.SyntaxError
-                    codepoint = int(c) * 100 + int(c2) * 10 + int(c3)
-                    if codepoint > 255:
-                        raise dns.exception.SyntaxError
-                    unescaped += b"%c" % (codepoint)
-                else:
-                    # Note that as mentioned above, if c is a Unicode
-                    # code point outside of the ASCII range, then this
-                    # += is converting that code point to its UTF-8
-                    # encoding and appending multiple bytes to
-                    # unescaped.
-                    unescaped += c.encode()
-            else:
-                unescaped += c.encode()
-        return Token(self.ttype, bytes(unescaped))
-
+    def unescape_to_bytes(self) -> 'Token':
+        pass
 
 class Tokenizer:
     """A DNS zone file format tokenizer.
@@ -228,12 +109,7 @@ class Tokenizer:
     encoder/decoder is used.
     """
 
-    def __init__(
-        self,
-        f: Any = sys.stdin,
-        filename: Optional[str] = None,
-        idna_codec: Optional[dns.name.IDNACodec] = None,
-    ):
+    def __init__(self, f: Any=sys.stdin, filename: Optional[str]=None, idna_codec: Optional[dns.name.IDNACodec]=None):
         """Initialize a tokenizer instance.
 
         f: The file to tokenize.  The default is sys.stdin.
@@ -247,21 +123,19 @@ class Tokenizer:
         encoder/decoder.  If None, the default IDNA 2003
         encoder/decoder is used.
         """
-
         if isinstance(f, str):
             f = io.StringIO(f)
             if filename is None:
-                filename = "<string>"
+                filename = '<string>'
         elif isinstance(f, bytes):
             f = io.StringIO(f.decode())
             if filename is None:
-                filename = "<string>"
-        else:
-            if filename is None:
-                if f is sys.stdin:
-                    filename = "<stdin>"
-                else:
-                    filename = "<file>"
+                filename = '<string>'
+        elif filename is None:
+            if f is sys.stdin:
+                filename = '<stdin>'
+            else:
+                filename = '<file>'
         self.file = f
         self.ungotten_char: Optional[str] = None
         self.ungotten_token: Optional[Token] = None
@@ -279,20 +153,7 @@ class Tokenizer:
 
     def _get_char(self) -> str:
         """Read a character from input."""
-
-        if self.ungotten_char is None:
-            if self.eof:
-                c = ""
-            else:
-                c = self.file.read(1)
-                if c == "":
-                    self.eof = True
-                elif c == "\n":
-                    self.line_number += 1
-        else:
-            c = self.ungotten_char
-            self.ungotten_char = None
-        return c
+        pass
 
     def where(self) -> Tuple[str, int]:
         """Return the current location in the input.
@@ -300,8 +161,7 @@ class Tokenizer:
         Returns a (string, int) tuple.  The first item is the filename of
         the input, the second is the current line number.
         """
-
-        return (self.filename, self.line_number)
+        pass
 
     def _unget_char(self, c: str) -> None:
         """Unget a character.
@@ -313,11 +173,7 @@ class Tokenizer:
         c: the character to unget
         raises UngetBufferFull: there is already an ungotten char
         """
-
-        if self.ungotten_char is not None:
-            # this should never happen!
-            raise UngetBufferFull  # pragma: no cover
-        self.ungotten_char = c
+        pass
 
     def skip_whitespace(self) -> int:
         """Consume input until a non-whitespace character is encountered.
@@ -329,17 +185,9 @@ class Tokenizer:
 
         Returns the number of characters skipped.
         """
+        pass
 
-        skipped = 0
-        while True:
-            c = self._get_char()
-            if c != " " and c != "\t":
-                if (c != "\n") or not self.multiline:
-                    self._unget_char(c)
-                    return skipped
-            skipped += 1
-
-    def get(self, want_leading: bool = False, want_comment: bool = False) -> Token:
+    def get(self, want_leading: bool=False, want_comment: bool=False) -> Token:
         """Get the next token.
 
         want_leading: If True, return a WHITESPACE token if the
@@ -354,101 +202,7 @@ class Tokenizer:
 
         Returns a Token.
         """
-
-        if self.ungotten_token is not None:
-            utoken = self.ungotten_token
-            self.ungotten_token = None
-            if utoken.is_whitespace():
-                if want_leading:
-                    return utoken
-            elif utoken.is_comment():
-                if want_comment:
-                    return utoken
-            else:
-                return utoken
-        skipped = self.skip_whitespace()
-        if want_leading and skipped > 0:
-            return Token(WHITESPACE, " ")
-        token = ""
-        ttype = IDENTIFIER
-        has_escape = False
-        while True:
-            c = self._get_char()
-            if c == "" or c in self.delimiters:
-                if c == "" and self.quoting:
-                    raise dns.exception.UnexpectedEnd
-                if token == "" and ttype != QUOTED_STRING:
-                    if c == "(":
-                        self.multiline += 1
-                        self.skip_whitespace()
-                        continue
-                    elif c == ")":
-                        if self.multiline <= 0:
-                            raise dns.exception.SyntaxError
-                        self.multiline -= 1
-                        self.skip_whitespace()
-                        continue
-                    elif c == '"':
-                        if not self.quoting:
-                            self.quoting = True
-                            self.delimiters = _QUOTING_DELIMITERS
-                            ttype = QUOTED_STRING
-                            continue
-                        else:
-                            self.quoting = False
-                            self.delimiters = _DELIMITERS
-                            self.skip_whitespace()
-                            continue
-                    elif c == "\n":
-                        return Token(EOL, "\n")
-                    elif c == ";":
-                        while 1:
-                            c = self._get_char()
-                            if c == "\n" or c == "":
-                                break
-                            token += c
-                        if want_comment:
-                            self._unget_char(c)
-                            return Token(COMMENT, token)
-                        elif c == "":
-                            if self.multiline:
-                                raise dns.exception.SyntaxError(
-                                    "unbalanced parentheses"
-                                )
-                            return Token(EOF, comment=token)
-                        elif self.multiline:
-                            self.skip_whitespace()
-                            token = ""
-                            continue
-                        else:
-                            return Token(EOL, "\n", comment=token)
-                    else:
-                        # This code exists in case we ever want a
-                        # delimiter to be returned.  It never produces
-                        # a token currently.
-                        token = c
-                        ttype = DELIMITER
-                else:
-                    self._unget_char(c)
-                break
-            elif self.quoting and c == "\n":
-                raise dns.exception.SyntaxError("newline in quoted string")
-            elif c == "\\":
-                #
-                # It's an escape.  Put it and the next character into
-                # the token; it will be checked later for goodness.
-                #
-                token += c
-                has_escape = True
-                c = self._get_char()
-                if c == "" or (c == "\n" and not self.quoting):
-                    raise dns.exception.UnexpectedEnd
-            token += c
-        if token == "" and ttype != QUOTED_STRING:
-            if self.multiline:
-                raise dns.exception.SyntaxError("unbalanced parentheses")
-            ttype = EOF
-        return Token(ttype, token, has_escape)
+        pass
 
     def unget(self, token: Token) -> None:
         """Unget a token.
@@ -461,43 +215,27 @@ class Tokenizer:
 
         Raises UngetBufferFull: there is already an ungotten token
         """
-
-        if self.ungotten_token is not None:
-            raise UngetBufferFull
-        self.ungotten_token = token
+        pass
 
     def next(self):
         """Return the next item in an iteration.
 
         Returns a Token.
         """
-
-        token = self.get()
-        if token.is_eof():
-            raise StopIteration
-        return token
-
+        pass
     __next__ = next
 
     def __iter__(self):
         return self
 
-    # Helpers
-
-    def get_int(self, base: int = 10) -> int:
+    def get_int(self, base: int=10) -> int:
         """Read the next token and interpret it as an unsigned integer.
 
         Raises dns.exception.SyntaxError if not an unsigned integer.
 
         Returns an int.
         """
-
-        token = self.get().unescape()
-        if not token.is_identifier():
-            raise dns.exception.SyntaxError("expecting an identifier")
-        if not token.value.isdigit():
-            raise dns.exception.SyntaxError("expecting an integer")
-        return int(token.value, base)
+        pass
 
     def get_uint8(self) -> int:
         """Read the next token and interpret it as an 8-bit unsigned
@@ -507,15 +245,9 @@ class Tokenizer:
 
         Returns an int.
         """
+        pass
 
-        value = self.get_int()
-        if value < 0 or value > 255:
-            raise dns.exception.SyntaxError(
-                "%d is not an unsigned 8-bit integer" % value
-            )
-        return value
-
-    def get_uint16(self, base: int = 10) -> int:
+    def get_uint16(self, base: int=10) -> int:
         """Read the next token and interpret it as a 16-bit unsigned
         integer.
 
@@ -523,20 +255,9 @@ class Tokenizer:
 
         Returns an int.
         """
+        pass
 
-        value = self.get_int(base=base)
-        if value < 0 or value > 65535:
-            if base == 8:
-                raise dns.exception.SyntaxError(
-                    "%o is not an octal unsigned 16-bit integer" % value
-                )
-            else:
-                raise dns.exception.SyntaxError(
-                    "%d is not an unsigned 16-bit integer" % value
-                )
-        return value
-
-    def get_uint32(self, base: int = 10) -> int:
+    def get_uint32(self, base: int=10) -> int:
         """Read the next token and interpret it as a 32-bit unsigned
         integer.
 
@@ -544,15 +265,9 @@ class Tokenizer:
 
         Returns an int.
         """
+        pass
 
-        value = self.get_int(base=base)
-        if value < 0 or value > 4294967295:
-            raise dns.exception.SyntaxError(
-                "%d is not an unsigned 32-bit integer" % value
-            )
-        return value
-
-    def get_uint48(self, base: int = 10) -> int:
+    def get_uint48(self, base: int=10) -> int:
         """Read the next token and interpret it as a 48-bit unsigned
         integer.
 
@@ -560,15 +275,9 @@ class Tokenizer:
 
         Returns an int.
         """
+        pass
 
-        value = self.get_int(base=base)
-        if value < 0 or value > 281474976710655:
-            raise dns.exception.SyntaxError(
-                "%d is not an unsigned 48-bit integer" % value
-            )
-        return value
-
-    def get_string(self, max_length: Optional[int] = None) -> str:
+    def get_string(self, max_length: Optional[int]=None) -> str:
         """Read the next token and interpret it as a string.
 
         Raises dns.exception.SyntaxError if not a string.
@@ -577,13 +286,7 @@ class Tokenizer:
 
         Returns a string.
         """
-
-        token = self.get().unescape()
-        if not (token.is_identifier() or token.is_quoted_string()):
-            raise dns.exception.SyntaxError("expecting a string")
-        if max_length and len(token.value) > max_length:
-            raise dns.exception.SyntaxError("string too long")
-        return token.value
+        pass
 
     def get_identifier(self) -> str:
         """Read the next token, which should be an identifier.
@@ -592,32 +295,18 @@ class Tokenizer:
 
         Returns a string.
         """
+        pass
 
-        token = self.get().unescape()
-        if not token.is_identifier():
-            raise dns.exception.SyntaxError("expecting an identifier")
-        return token.value
-
-    def get_remaining(self, max_tokens: Optional[int] = None) -> List[Token]:
+    def get_remaining(self, max_tokens: Optional[int]=None) -> List[Token]:
         """Return the remaining tokens on the line, until an EOL or EOF is seen.
 
         max_tokens: If not None, stop after this number of tokens.
 
         Returns a list of tokens.
         """
+        pass
 
-        tokens = []
-        while True:
-            token = self.get()
-            if token.is_eol_or_eof():
-                self.unget(token)
-                break
-            tokens.append(token)
-            if len(tokens) == max_tokens:
-                break
-        return tokens
-
-    def concatenate_remaining_identifiers(self, allow_empty: bool = False) -> str:
+    def concatenate_remaining_identifiers(self, allow_empty: bool=False) -> str:
         """Read the remaining tokens on the line, which should be identifiers.
 
         Raises dns.exception.SyntaxError if there are no remaining tokens,
@@ -629,52 +318,25 @@ class Tokenizer:
         Returns a string containing a concatenation of the remaining
         identifiers.
         """
-        s = ""
-        while True:
-            token = self.get().unescape()
-            if token.is_eol_or_eof():
-                self.unget(token)
-                break
-            if not token.is_identifier():
-                raise dns.exception.SyntaxError
-            s += token.value
-        if not (allow_empty or s):
-            raise dns.exception.SyntaxError("expecting another identifier")
-        return s
+        pass
 
-    def as_name(
-        self,
-        token: Token,
-        origin: Optional[dns.name.Name] = None,
-        relativize: bool = False,
-        relativize_to: Optional[dns.name.Name] = None,
-    ) -> dns.name.Name:
+    def as_name(self, token: Token, origin: Optional[dns.name.Name]=None, relativize: bool=False, relativize_to: Optional[dns.name.Name]=None) -> dns.name.Name:
         """Try to interpret the token as a DNS name.
 
         Raises dns.exception.SyntaxError if not a name.
 
         Returns a dns.name.Name.
         """
-        if not token.is_identifier():
-            raise dns.exception.SyntaxError("expecting an identifier")
-        name = dns.name.from_text(token.value, origin, self.idna_codec)
-        return name.choose_relativity(relativize_to or origin, relativize)
+        pass
 
-    def get_name(
-        self,
-        origin: Optional[dns.name.Name] = None,
-        relativize: bool = False,
-        relativize_to: Optional[dns.name.Name] = None,
-    ) -> dns.name.Name:
+    def get_name(self, origin: Optional[dns.name.Name]=None, relativize: bool=False, relativize_to: Optional[dns.name.Name]=None) -> dns.name.Name:
         """Read the next token and interpret it as a DNS name.
 
         Raises dns.exception.SyntaxError if not a name.
 
         Returns a dns.name.Name.
         """
-
-        token = self.get()
-        return self.as_name(token, origin, relativize, relativize_to)
+        pass
 
     def get_eol_as_token(self) -> Token:
         """Read the next token and raise an exception if it isn't EOL or
@@ -682,16 +344,10 @@ class Tokenizer:
 
         Returns a string.
         """
-
-        token = self.get()
-        if not token.is_eol_or_eof():
-            raise dns.exception.SyntaxError(
-                'expected EOL or EOF, got %d "%s"' % (token.ttype, token.value)
-            )
-        return token
+        pass
 
     def get_eol(self) -> str:
-        return self.get_eol_as_token().value
+        pass
 
     def get_ttl(self) -> int:
         """Read the next token and interpret it as a DNS TTL.
@@ -701,8 +357,4 @@ class Tokenizer:
 
         Returns an int.
         """
-
-        token = self.get().unescape()
-        if not token.is_identifier():
-            raise dns.exception.SyntaxError("expecting an identifier")
-        return dns.ttl.from_text(token.value)
+        pass
